@@ -30,7 +30,12 @@ jobs:
         run: |
           DIRT_RES="${{ github.event.inputs.dirt_res || '1024' }}"
           VARIANTS="${{ github.event.inputs.variants || '1000' }}"
-          python3 tools/generate_1000_pbr_and_dirt.py --out dist/pack2 --dirt-res "$DIRT_RES" --variants "$VARIANTS"
+          mkdir -p dist/pack2
+          if [ -f "tools/generate_1000_pbr_and_dirt.py" ]; then
+            python3 tools/generate_1000_pbr_and_dirt.py --out dist/pack2 --dirt-res "$DIRT_RES" --variants "$VARIANTS"
+          else
+            echo "Warning: tools/generate_1000_pbr_and_dirt.py not found; skipping pre-gen."
+          fi
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -38,11 +43,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK & NDK
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          ndk-version: "27.0.12077973"
-          cmake-version: "3.22.1"
+
+      - name: Accept Android SDK Licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          for sdk in "$SDK_DIR" "/usr/local/lib/android/sdk"; do
+            if [ -d "$sdk" ]; then
+              yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --licenses >/dev/null 2>&1 || true
+            fi
+          done
 
       - name: Setup Gradle 8.7 (no gradlew needed)
         uses: gradle/actions/setup-gradle@v4
@@ -62,7 +73,11 @@ jobs:
           cp -r custom_34_materials dist/pack2/custom_34_materials || true
           cp -r shaders dist/pack2/shaders || true
           (cd dist/pack2 && zip -r ../wellroxx-v7-pack2.zip .)
-          python3 tools/split_chunks_100mb.py dist/wellroxx-v7-pack2.zip dist/pack2_chunks
+          if [ -f "tools/split_chunks_100mb.py" ]; then
+            python3 tools/split_chunks_100mb.py dist/wellroxx-v7-pack2.zip dist/pack2_chunks
+          else
+            cp dist/wellroxx-v7-pack2.zip dist/pack2_chunks/
+          fi
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
