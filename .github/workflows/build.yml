@@ -1,4 +1,4 @@
-name: Build WellRoxx v7 (APK + PBR + Dirt + Signed Key)
+name: Build WellRoxx v8 (Gradle Complete + APK + PBR)
 
 on:
   push:
@@ -15,7 +15,7 @@ on:
         default: "1000"
 
 jobs:
-  build-v7:
+  build-v8:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -34,7 +34,8 @@ jobs:
           if [ -f "tools/generate_1000_pbr_and_dirt.py" ]; then
             python3 tools/generate_1000_pbr_and_dirt.py --out dist/pack2 --dirt-res "$DIRT_RES" --variants "$VARIANTS"
           else
-            echo "Warning: tools/generate_1000_pbr_and_dirt.py not found; skipping pre-gen."
+            echo "ERROR: tools/generate_1000_pbr_and_dirt.py missing in repo root"
+            exit 1
           fi
 
       - name: Setup JDK 17
@@ -67,38 +68,42 @@ jobs:
             "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" >/dev/null 2>&1 || true
           fi
 
-      - name: Setup Gradle 8.7 (no gradlew needed)
+      - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
 
-      - name: Build Universal & Elite APKs
+      - name: Verify Project Files & Build APKs
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g"
         run: |
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/cpp/CMakeLists.txt
+          if [ -f "gradlew" ]; then chmod +x gradlew; fi
           gradle assembleUniversalDebug assembleEliteDebug --no-daemon --stacktrace
 
-      - name: Bundle & Split Pack 2 (100 MB Chunks)
+      - name: Bundle & Split Pack 2
         run: |
           mkdir -p dist/pack2_chunks
           cp -r hooks dist/pack2/hooks || true
           cp -r custom_34_materials dist/pack2/custom_34_materials || true
           cp -r shaders dist/pack2/shaders || true
-          (cd dist/pack2 && zip -r ../wellroxx-v7-pack2.zip .)
+          (cd dist/pack2 && zip -r ../wellroxx-v8-pack2.zip .)
           if [ -f "tools/split_chunks_100mb.py" ]; then
-            python3 tools/split_chunks_100mb.py dist/wellroxx-v7-pack2.zip dist/pack2_chunks
+            python3 tools/split_chunks_100mb.py dist/wellroxx-v8-pack2.zip dist/pack2_chunks
           else
-            cp dist/wellroxx-v7-pack2.zip dist/pack2_chunks/
+            cp dist/wellroxx-v8-pack2.zip dist/pack2_chunks/
           fi
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: wellroxx-v7-apks
+          name: wellroxx-v8-apks
           path: app/build/outputs/apk/*debug/*.apk
 
       - name: Upload Pack 2 Chunks
         uses: actions/upload-artifact@v4
         with:
-          name: wellroxx-v7-pack2-chunks
+          name: wellroxx-v8-pack2-chunks
           path: dist/pack2_chunks/*
