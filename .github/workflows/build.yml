@@ -1,4 +1,4 @@
-name: Build WellRoxx v8 (Auto-Find Root + APK + PBR)
+name: Build WellRoxx v8 (Auto-Unzip + APK + PBR)
 
 on:
   push:
@@ -21,6 +21,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Auto-Unzip Project ZIP
+        run: |
+          if [ -f "WellRoxxDesignEngine-v8-GradleComplete.zip" ]; then
+            echo "Found ZIP! Unzipping..."
+            unzip -o "WellRoxxDesignEngine-v8-GradleComplete.zip" -d project_src
+          else
+            mkdir -p project_src
+            cp -r * project_src/ || true
+          fi
+          ls -la project_src
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -33,6 +44,8 @@ jobs:
           mkdir -p dist/pack2
           if [ -f "tools/generate_1000_pbr_and_dirt.py" ]; then
             python3 tools/generate_1000_pbr_and_dirt.py --out dist/pack2 --dirt-res "$DIRT_RES" --variants "$VARIANTS"
+          elif [ -f "project_src/tools/generate_1000_pbr_and_dirt.py" ]; then
+            python3 project_src/tools/generate_1000_pbr_and_dirt.py --out dist/pack2 --dirt-res "$DIRT_RES" --variants "$VARIANTS"
           fi
 
       - name: Setup JDK 17
@@ -70,31 +83,23 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Auto-Locate Project & Build APKs
+      - name: Build Universal & Elite APKs
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g"
         run: |
-          PROJECT_FILE=$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: settings.gradle.kts not found anywhere in repo. Checking for .zip files:"
-            ls -la
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "Found Android project at: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
+          cd project_src
           if [ -f "gradlew" ]; then chmod +x gradlew; fi
           gradle assembleUniversalDebug assembleEliteDebug --no-daemon --stacktrace
 
       - name: Bundle & Split Pack 2
         run: |
           mkdir -p dist/pack2_chunks
-          cp -r hooks dist/pack2/hooks || true
-          cp -r custom_34_materials dist/pack2/custom_34_materials || true
-          cp -r shaders dist/pack2/shaders || true
+          cp -r project_src/hooks dist/pack2/hooks || true
+          cp -r project_src/custom_34_materials dist/pack2/custom_34_materials || true
+          cp -r project_src/shaders dist/pack2/shaders || true
           (cd dist/pack2 && zip -r ../wellroxx-v8-pack2.zip .)
-          if [ -f "tools/split_chunks_100mb.py" ]; then
-            python3 tools/split_chunks_100mb.py dist/wellroxx-v8-pack2.zip dist/pack2_chunks
+          if [ -f "project_src/tools/split_chunks_100mb.py" ]; then
+            python3 project_src/tools/split_chunks_100mb.py dist/wellroxx-v8-pack2.zip dist/pack2_chunks
           else
             cp dist/wellroxx-v8-pack2.zip dist/pack2_chunks/
           fi
@@ -103,7 +108,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wellroxx-v8-apks
-          path: "**/app/build/outputs/apk/*debug/*.apk"
+          path: project_src/app/build/outputs/apk/*debug/*.apk
 
       - name: Upload Pack 2 Chunks
         uses: actions/upload-artifact@v4
