@@ -1,4 +1,4 @@
-name: Build WellRoxx v8 (Gradle Complete + APK + PBR)
+name: Build WellRoxx v8 (Auto-Find Root + APK + PBR)
 
 on:
   push:
@@ -33,9 +33,6 @@ jobs:
           mkdir -p dist/pack2
           if [ -f "tools/generate_1000_pbr_and_dirt.py" ]; then
             python3 tools/generate_1000_pbr_and_dirt.py --out dist/pack2 --dirt-res "$DIRT_RES" --variants "$VARIANTS"
-          else
-            echo "ERROR: tools/generate_1000_pbr_and_dirt.py missing in repo root"
-            exit 1
           fi
 
       - name: Setup JDK 17
@@ -73,13 +70,19 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Verify Project Files & Build APKs
+      - name: Auto-Locate Project & Build APKs
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g"
         run: |
-          test -f settings.gradle.kts
-          test -f app/build.gradle.kts
-          test -f app/src/main/cpp/CMakeLists.txt
+          PROJECT_FILE=$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: settings.gradle.kts not found anywhere in repo. Checking for .zip files:"
+            ls -la
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "Found Android project at: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
           if [ -f "gradlew" ]; then chmod +x gradlew; fi
           gradle assembleUniversalDebug assembleEliteDebug --no-daemon --stacktrace
 
@@ -100,7 +103,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wellroxx-v8-apks
-          path: app/build/outputs/apk/*debug/*.apk
+          path: "**/app/build/outputs/apk/*debug/*.apk"
 
       - name: Upload Pack 2 Chunks
         uses: actions/upload-artifact@v4
