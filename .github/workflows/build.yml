@@ -1,4 +1,4 @@
-name: Build WellRoxx v6 (APK + 1000 PBR & Progressive Dirt Pack)
+name: Build WellRoxx v7 (APK + 1000 PBR & Progressive Dirt Pack)
 
 on:
   push:
@@ -15,7 +15,7 @@ on:
         default: "1000"
 
 jobs:
-  build-v6:
+  build-v7:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -26,7 +26,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Generate 5x Progressive Dirt & 1000+ Textures on GitHub
+      - name: Generate 5x Progressive Dirt & 1000+ Textures
         run: |
           DIRT_RES="${{ github.event.inputs.dirt_res || '1024' }}"
           VARIANTS="${{ github.event.inputs.variants || '1000' }}"
@@ -44,12 +44,16 @@ jobs:
           ndk-version: "27.0.12077973"
           cmake-version: "3.22.1"
 
+      - name: Setup Gradle 8.7 (no gradlew needed)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
       - name: Build Universal & Elite APKs
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g"
         run: |
-          chmod +x gradlew
-          ./gradlew assembleUniversalDebug assembleEliteDebug --stacktrace
+          gradle assembleUniversalDebug assembleEliteDebug --stacktrace
 
       - name: Bundle & Split Pack 2 (100 MB Chunks)
         run: |
@@ -57,17 +61,17 @@ jobs:
           cp -r hooks dist/pack2/hooks || true
           cp -r custom_34_materials dist/pack2/custom_34_materials || true
           cp -r shaders dist/pack2/shaders || true
-          (cd dist/pack2 && zip -r ../wellroxx-v6-pack2.zip .)
-          python3 tools/split_chunks_100mb.py dist/wellroxx-v6-pack2.zip dist/pack2_chunks
+          (cd dist/pack2 && zip -r ../wellroxx-v7-pack2.zip .)
+          python3 tools/split_chunks_100mb.py dist/wellroxx-v7-pack2.zip dist/pack2_chunks
 
-      - name: Upload File 1 — APKs
+      - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: wellroxx-v6-apks
+          name: wellroxx-v7-apks
           path: app/build/outputs/apk/*debug/*.apk
 
-      - name: Upload File 2 — Pack 2 (Dirt + 1000 Textures)
+      - name: Upload Pack 2 Chunks
         uses: actions/upload-artifact@v4
         with:
-          name: wellroxx-v6-pack2-chunks
+          name: wellroxx-v7-pack2-chunks
           path: dist/pack2_chunks/*
