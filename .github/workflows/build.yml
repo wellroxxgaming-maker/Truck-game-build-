@@ -1,4 +1,4 @@
-name: Build WellRoxx v7 (APK + 1000 PBR & Progressive Dirt Pack)
+name: Build WellRoxx v7 (APK + PBR + Dirt + Signed Key)
 
 on:
   push:
@@ -76,7 +76,7 @@ jobs:
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g"
         run: |
-          gradle assembleUniversalDebug assembleEliteDebug --stacktrace
+          gradle assembleUniversalDebug assembleEliteDebug --no-daemon --stacktrace
 
       - name: Bundle & Split Pack 2 (100 MB Chunks)
         run: |
